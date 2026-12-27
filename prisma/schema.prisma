@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  Owner
+  Admin
+  Member
+}
+
+enum Status {
+  Todo
+  Active
+  Done
+}
+
+enum Priority {
+  Low
+  Medium
+  High
+  Urgent
+}
+
+enum NotificationType {
+  TaskAssigned
+  TaskCompleted
+  TaskCommented
+  ProjectCreated
+  MemberInvited
+  Deadline
+}
+
+model Tenant {
+  id       String       @id @default(uuid())
+  name     String
+  members  Membership[]
+  invites  Invite[]
+  projects Project[]
+
+  @@map("tenants")
+}
+
+model User {
+  id          String       @id @default(uuid())
+  name        String
+  email       String       @unique
+  hash        String
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Membership {
+  tenantId       String            @map("tenant_id")
+  userId         String            @map("user_id")
+  role           Role              @default(Member)
+  tenant         Tenant            @relation(fields: [tenantId], references: [id])
+  user           User              @relation(fields: [userId], references: [id])
+  assignments    Task[]
+  comments       Comment[]
+  notifications  Notification[]
+  activityLogs   ActivityLog[]
+  timeLogs       TimeLog[]
+  preferences    UserPreference?
+
+  @@id([tenantId, userId])
+  @@map("memberships")
+}
+
+model Invite {
+  digest   String   @id
+  tenantId String   @map("tenant_id")
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  expires  DateTime
+
+  @@index([tenantId])
+  @@map("invites")
+}
+
+model Project {
+  id          String   @default(uuid())
+  tenantId    String   @map("tenant_id")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  name        String
+  description String   @default("")
+  created     DateTime @default(now())
+  tasks       Task[]
+
+  @@id([tenantId, id])
+  @@map("projects")
+}
+
+model Task {
+  id          String      @default(uuid())
+  tenantId    String      @map("tenant_id")
+  projectId   String      @map("project_id")
+  assigneeId  String?     @map("assignee_id")
+  name        String
+  description String      @default("")
+  due         DateTime?
+  status      Status      @default(Todo)
+  priority    Priority    @default(Medium)
+  created     DateTime    @default(now())
+  updated     DateTime    @updatedAt
+  project     Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  assignee    Membership? @relation(fields: [tenantId, assigneeId], references: [tenantId, userId], onDelete: Restrict)
+  comments    Comment[]
+  attachments Attachment[]
+  subtasks    Subtask[]
+  timeLogs    TimeLog[]
+
+  @@id([tenantId, id])
+  @@map("tasks")
+}
+
+model Subtask {
+  id        String   @default(uuid())
+  tenantId  String   @map("tenant_id")
+  taskId    String   @map("task_id")
+  name      String
+  completed Boolean  @default(false)
+  created   DateTime @default(now())
+  task      Task     @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@map("subtasks")
+}
+
+model Comment {
+  id        String     @default(uuid())
+  tenantId  String     @map("tenant_id")
+  taskId    String     @map("task_id")
+  userId    String     @map("user_id")
+  content   String
+  created   DateTime   @default(now())
+  updated   DateTime   @updatedAt
+  task      Task       @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+  user      Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@map("comments")
+}
+
+model Attachment {
+  id        String   @default(uuid())
+  tenantId  String   @map("tenant_id")
+  taskId    String   @map("task_id")
+  name      String
+  url       String
+  size      Int
+  type      String
+  uploaded  DateTime @default(now())
+  task      Task     @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@map("attachments")
+}
+
+model Notification {
+  id        String           @default(uuid())
+  tenantId  String           @map("tenant_id")
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  link      String?
+  created   DateTime         @default(now())
+  user      Membership       @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@index([tenantId, userId, read])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id        String   @default(uuid())
+  tenantId  String   @map("tenant_id")
+  userId    String   @map("user_id")
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  details   String
+  created   DateTime @default(now())
+  user      Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@index([tenantId, created])
+  @@map("activity_logs")
+}
+
+model TimeLog {
+  id        String     @default(uuid())
+  tenantId  String     @map("tenant_id")
+  taskId    String     @map("task_id")
+  userId    String     @map("user_id")
+  hours     Float
+  date      DateTime
+  note      String?
+  created   DateTime   @default(now())
+  task      Task       @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+  user      Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@map("time_logs")
+}
+
+model UserPreference {
+  tenantId  String     @map("tenant_id")
+  userId    String     @map("user_id")
+  darkMode  Boolean    @default(false) @map("dark_mode")
+  language  String     @default("en")
+  timezone  String     @default("UTC")
+  user      Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@id([tenantId, userId])
+  @@map("user_preferences")
+}

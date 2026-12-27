@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: localpass
+      POSTGRES_DB: tenantos
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - tenantdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tenantos"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  tenantdata:

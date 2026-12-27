@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TenantOS 2.0 - Quick Access</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0b3531 0%, #126755 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .logo {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        h1 {
+            color: #0b3531;
+            margin-bottom: 10px;
+            font-size: 36px;
+        }
+        
+        .version {
+            color: #c1f578;
+            background: #0b3531;
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .status {
+            background: #10b981;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 30px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .status::before {
+            content: "✅ ";
+        }
+        
+        .main-button {
+            display: block;
+            background: #126755;
+            color: white;
+            text-decoration: none;
+            padding: 20px 40px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 20px 0;
+            transition: all 0.3s;
+        }
+        
+        .main-button:hover {
+            background: #0b3531;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(18, 103, 85, 0.3);
+        }
+        
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 30px 0;
+        }
+        
+        .feature {
+            background: #f5f7f6;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .feature-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .feature-title {
+            color: #0b3531;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .feature-desc {
+            color: #647672;
+            font-size: 12px;
+        }
+        
+        .docs {
+            background: #fff8e1;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        .docs h3 {
+            color: #f59e0b;
+            margin-bottom: 15px;
+        }
+        
+        .docs ul {
+            list-style: none;
+        }
+        
+        .docs li {
+            margin: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .docs li::before {
+            content: "📄";
+            position: absolute;
+            left: 0;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e2e8f0;
+            color: #647672;
+            font-size: 14px;
+        }
+        
+        .commands {
+            background: #0f172a;
+            color: #c1f578;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            margin: 20px 0;
+        }
+        
+        .commands h3 {
+            color: #c1f578;
+            margin-bottom: 10px;
+        }
+        
+        code {
+            background: #1e293b;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">🏢</div>
+            <h1>TenantOS 2.0</h1>
+            <span class="version">Version 2.0.0 - Phase 2 Complete</span>
+        </div>
+        
+        <div class="status">
+            Application is Running - Ready to Use!
+        </div>
+        
+        <a href="http://localhost:5173" class="main-button" target="_blank">
+            🚀 Open TenantOS 2.0
+        </a>
+        
+        <div class="features">
+            <div class="feature">
+                <div class="feature-icon">🎯</div>
+                <div class="feature-title">Kanban Board</div>
+                <div class="feature-desc">Drag & drop tasks</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">📊</div>
+                <div class="feature-title">Analytics</div>
+                <div class="feature-desc">Team metrics</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">📅</div>
+                <div class="feature-title">Calendar</div>
+                <div class="feature-desc">Deadline view</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🌙</div>
+                <div class="feature-title">Dark Mode</div>
+                <div class="feature-desc">Eye-friendly theme</div>
+            </div>
+        </div>
+        
+        <div class="docs">
+            <h3>📚 Documentation Files</h3>
+            <ul>
+                <li><strong>START_HERE.md</strong> - Quick start guide (read first!)</li>
+                <li><strong>README_V2.md</strong> - Complete setup instructions</li>
+                <li><strong>FEATURES_V2.md</strong> - Feature documentation</li>
+                <li><strong>WHATS_NEW.md</strong> - What's new in v2.0</li>
+                <li><strong>PRESENTATION_GUIDE.md</strong> - Demo script</li>
+                <li><strong>PROJECT_REPORT.md</strong> - Full project report</li>
+            </ul>
+        </div>
+        
+        <div class="commands">
+            <h3>🛠️ Quick Commands</h3>
+            <p><strong>Stop:</strong> Press Ctrl+C in terminal</p>
+            <p><strong>Restart:</strong> <code>npm run dev</code></p>
+            <p><strong>Database:</strong> Located at <code>prisma/dev.db</code></p>
+        </div>
+        
+        <div class="footer">
+            <p><strong>Developed by:</strong> Bhogeeswar Munagala</p>
+            <p><strong>Organization:</strong> Infotact Solutions</p>
+            <p><strong>Internship:</strong> Web Development (Dec 10, 2026 - Jan 10, 2027)</p>
+            <p><strong>Reference:</strong> ITS/WEB/2229</p>
+            <p style="margin-top: 15px;"><strong>✅ Phase 2 Complete - Ready for Evaluation!</strong></p>
+        </div>
+    </div>
+</body>
+</html>
