@@ -250,7 +250,7 @@ for (const kind of ["project", "task"]) {
 app.use("/api", (req, res) =>
   res.status(404).json({ error: "Unknown route." }),
 );
-app.use(express.static("dist"));
+app.use(express.static("build-output"));
 app.use((err, req, res, next) => {
   const known = {
     P2025: [404, "Record unavailable."],
