@@ -1,3 +1,17 @@
+import Chat from "./Chat.jsx";
+import { Report } from "./Tools.jsx";
+import {
+  Security,
+  Audit,
+  Password,
+  Code,
+  Usage,
+  Finder,
+  Branding,
+} from "./Tools.jsx";
+import { ShieldCheck, CreditCard, Gauge } from "lucide-react";
+import Portal from "./Portal.jsx";
+import { Overview, Cards, metrics, dateKey } from "./Overview.jsx";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -30,9 +44,14 @@ import {
   TrendingUp,
   AlertCircle,
   Target,
-  Activity,
+  MessagesSquare,
 } from "lucide-react";
 import "./style.css";
+import "@fontsource-variable/inter/index.css";
+import "./refresh.css";
+import "./suite.css";
+import "./polish.css";
+import { AuthFrame, home } from "./Platform.jsx";
 
 const pages = {
   Dashboard: LayoutDashboard,
@@ -42,12 +61,20 @@ const pages = {
   Projects: FolderKanban,
   Tasks: ListChecks,
   Members: Users,
-  Activity: Activity,
+  "Group chat": MessagesSquare,
+  "Audit log": ShieldCheck,
+  Usage: Gauge,
+  Billing: CreditCard,
   Settings,
 };
 
 const states = { Todo: "To do", Active: "In progress", Done: "Completed" };
-const priorities = { Low: "Low", Medium: "Medium", High: "High", Urgent: "Urgent" };
+const priorities = {
+  Low: "Low",
+  Medium: "Medium",
+  High: "High",
+  Urgent: "Urgent",
+};
 const priorityColors = {
   Low: "bg-slate-100 text-slate-700",
   Medium: "bg-blue-100 text-blue-700",
@@ -56,13 +83,85 @@ const priorityColors = {
 };
 
 const invite = new URLSearchParams(location.search).get("invite");
-const logo = (
-  <div className="flex gap-3 items-center font-bold text-2xl tracking-tight">
-    <Layers size={31} color="#c1f578" />
-    TenantOS
-  </div>
-);
-
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+const Brand = React.createContext(null);
+function Provider() {
+  const [brand, set] = useState(null);
+  useEffect(() => {
+    if (!["Pending", "Provisioning"].includes(brand?.state)) return;
+    const timer = setInterval(
+      () =>
+        api("brand")
+          .then((r) => {
+            if (r.state !== brand.state) location.reload();
+          })
+          .catch(() => {}),
+      10000,
+    );
+    return () => clearInterval(timer);
+  }, [brand?.state]);
+  const [error, fail] = useState("");
+  useEffect(() => {
+    api("brand")
+      .then((b) => {
+        const host = window.location.host.split(":")[0];
+        if (host !== (b.root ? b.domain : b.slug + "." + b.domain))
+          throw Error("Workspace address mismatch");
+        if (b.state) {
+          document.title = "Application · TenantOS";
+          return set(b);
+        }
+        if (b.root)
+          Object.assign(b, {
+            primary: "#123d39",
+            logo: "ridge",
+            name: "TenantOS",
+            accent: "#d4ff87",
+            headline: "Start a workspace.",
+          });
+        const css = document.documentElement.style;
+        css.setProperty(
+          "--face",
+          { System: "system-ui", Georgia: "Georgia" }[b.font] ||
+            '"Inter Variable"',
+        );
+        css.setProperty("--primary", b.primary);
+        css.setProperty("--accent", b.accent);
+        css.setProperty("--logo", 'url("/' + b.logo + '.svg")');
+        document.title = b.name + " · TenantOS";
+        document.documentElement.dataset.brand = b.logo;
+        set(b);
+      })
+      .catch((e) => fail(e.message));
+  }, []);
+  if (!brand)
+    return <main className="p-10">{error || "Opening workspace…"}</main>;
+  if (brand.state)
+    return (
+      <div className="waiting">
+        <strong>TenantOS / {brand.slug}</strong>
+        <h1>Application {brand.state.toLowerCase()}</h1>
+        <p>
+          {brand.state === "Rejected"
+            ? "Registration was rejected. Contact the platform administrator."
+            : "A Super Admin must approve your company before you can sign in. Save this page to check your status."}
+        </p>
+        {brand.state !== "Rejected" && (
+          <button onClick={() => location.reload()}>Check status</button>
+        )}
+        <a href={home()}>← Company dashboard</a>
+      </div>
+    );
+  if (brand.root) return <Portal api={api} />;
+  return (
+    <Brand.Provider value={brand}>
+      <Routes>
+        <Route path="*" element={<App />} />
+        <Route path={brand.root ? "/register" : "/login"} element={<App />} />
+      </Routes>
+    </Brand.Provider>
+  );
+}
 async function api(path, method = "GET", body) {
   const response = await fetch("/api/" + path, {
     method,
@@ -133,17 +232,29 @@ function KanbanColumn({ title, status, tasks, onTaskClick, onDrop }) {
           <div
             key={task.id}
             className="kanban-card"
+            tabIndex={0}
+            role="button"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onTaskClick(task);
+              }
+            }}
             draggable
             onDragStart={(e) => e.dataTransfer.setData("taskId", task.id)}
             onClick={() => onTaskClick(task)}
           >
             <div className="kanban-card-header">
-              <span className={`priority-badge ${priorityColors[task.priority]}`}>
+              <span
+                className={`priority-badge ${priorityColors[task.priority]}`}
+              >
                 {task.priority}
               </span>
             </div>
             <h4>{task.name}</h4>
-            {task.description && <p className="text-xs text-slate-500 mt-1">{task.description}</p>}
+            {task.description && (
+              <p className="text-xs text-slate-500 mt-1">{task.description}</p>
+            )}
             <div className="kanban-card-footer">
               {task.assignee && (
                 <div className="avatar-sm">{task.assignee[0]}</div>
@@ -161,98 +272,109 @@ function KanbanColumn({ title, status, tasks, onTaskClick, onDrop }) {
   );
 }
 
-function AnalyticsCard({ title, value, change, icon: Icon, color }) {
-  return (
-    <div className="analytics-card">
-      <div className="analytics-card-header">
-        <div className={`analytics-icon ${color}`}>
-          <Icon size={24} />
-        </div>
-        <span className={change >= 0 ? "text-green-600" : "text-red-600"}>
-          <TrendingUp size={16} />
-          {change >= 0 ? "+" : ""}{change}%
-        </span>
-      </div>
-      <h3 className="analytics-value">{value}</h3>
-      <p className="analytics-title">{title}</p>
-    </div>
-  );
-}
-
 function CalendarView({ tasks, onTaskClick }) {
   const [currentDate, setCurrentDate] = useState(new Date());
-  
+
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     const days = [];
-    
+
     // Add empty cells for days before month starts
     for (let i = 0; i < firstDay.getDay(); i++) {
       days.push(null);
     }
-    
+
     // Add all days of the month
     for (let i = 1; i <= lastDay.getDate(); i++) {
       days.push(new Date(year, month, i));
     }
-    
+
     return days;
   };
 
   const getTasksForDate = (date) => {
     if (!date) return [];
-    const dateStr = date.toISOString().slice(0, 10);
-    return tasks.filter(t => t.due?.slice(0, 10) === dateStr);
+    const dateStr = dateKey(date);
+    return tasks.filter((t) => t.due?.slice(0, 10) === dateStr);
   };
 
   const days = getDaysInMonth(currentDate);
-  const monthYear = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthYear = currentDate.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <div className="calendar-view">
       <div className="calendar-header">
         <h2>{monthYear}</h2>
         <div className="flex gap-2">
-          <button className="ghost" onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() - 1)))}>
+          <button
+            className="ghost"
+            onClick={() =>
+              setCurrentDate(
+                new Date(
+                  currentDate.getFullYear(),
+                  currentDate.getMonth() - 1,
+                  1,
+                ),
+              )
+            }
+          >
             Previous
           </button>
           <button className="ghost" onClick={() => setCurrentDate(new Date())}>
             Today
           </button>
-          <button className="ghost" onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() + 1)))}>
+          <button
+            className="ghost"
+            onClick={() =>
+              setCurrentDate(
+                new Date(
+                  currentDate.getFullYear(),
+                  currentDate.getMonth() + 1,
+                  1,
+                ),
+              )
+            }
+          >
             Next
           </button>
         </div>
       </div>
       <div className="calendar-grid">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-          <div key={day} className="calendar-day-header">{day}</div>
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+          <div key={day} className="calendar-day-header">
+            {day}
+          </div>
         ))}
         {days.map((date, i) => {
           const tasksForDate = date ? getTasksForDate(date) : [];
-          const isToday = date && date.toDateString() === new Date().toDateString();
-          
+          const isToday =
+            date && date.toDateString() === new Date().toDateString();
+
           return (
-            <div key={i} className={`calendar-day ${!date ? 'empty' : ''} ${isToday ? 'today' : ''}`}>
+            <div
+              key={i}
+              className={`calendar-day ${!date ? "empty" : ""} ${isToday ? "today" : ""}`}
+            >
               {date && (
                 <>
                   <span className="calendar-date">{date.getDate()}</span>
                   <div className="calendar-tasks">
-                    {tasksForDate.slice(0, 3).map(task => (
-                      <div
+                    {tasksForDate.map((task) => (
+                      <button
                         key={task.id}
-                        className={`calendar-task ${task.status}`}
+                        className={"calendar-task " + task.status}
+                        title={states[task.status] + " · " + task.name}
                         onClick={() => onTaskClick(task)}
                       >
                         {task.name}
-                      </div>
+                      </button>
                     ))}
-                    {tasksForDate.length > 3 && (
-                      <span className="text-xs text-slate-500">+{tasksForDate.length - 3} more</span>
-                    )}
                   </div>
                 </>
               )}
@@ -264,9 +386,85 @@ function CalendarView({ tasks, onTaskClick }) {
   );
 }
 
+function ProjectMembers({ members, selected = [] }) {
+  const eligible = members.filter(
+    (m) => m.role === "Member" && !m.user.disabled,
+  );
+  const [ids, setIds] = useState(() =>
+    eligible.map((m) => m.user.id).filter((id) => selected.includes(id)),
+  );
+  return (
+    <fieldset className="projectMembers">
+      <legend>Assign project to members</legend>
+      <p>
+        After you save, selected members can see this project. Each member sees only
+        their own tasks.
+      </p>
+      {eligible.length ? (
+        <>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() =>
+              setIds(
+                ids.length === eligible.length
+                  ? []
+                  : eligible.map((m) => m.user.id),
+              )
+            }
+          >
+            {ids.length === eligible.length
+              ? "Clear selection"
+              : "Select all members"}
+          </button>
+          <div>
+            {eligible.map(({ user: u }) => (
+              <label key={u.id}>
+                <input
+                  type="checkbox"
+                  name="memberIds"
+                  value={u.id}
+                  checked={ids.includes(u.id)}
+                  onChange={(e) =>
+                    setIds(
+                      e.target.checked
+                        ? [...ids, u.id]
+                        : ids.filter((id) => id !== u.id),
+                    )
+                  }
+                />
+                <span>
+                  {u.name}
+                  <span>{u.email}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p>Invite or enable a member under Members first.</p>
+      )}
+    </fieldset>
+  );
+}
 function App() {
   const [data, setData] = useState();
-  const [signup, setSignup] = useState(true);
+  const [challenge, ask] = useState(false);
+  const [read, mark] = useState(0);
+  const version = React.useRef(null);
+
+  const brand = React.useContext(Brand);
+  const logo = (
+    <div className="identity">
+      {brand.logoImage ? (
+        <img className="customLogo" src={brand.logoImage} alt="Company logo" />
+      ) : (
+        <i aria-hidden="true" />
+      )}
+      {brand.name}
+    </div>
+  );
+  const signup = !!invite;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState("Dashboard");
@@ -277,22 +475,66 @@ function App() {
   const [status, setStatus] = useState("");
   const [notice, setNotice] = useState("");
   const [darkMode, setDarkMode] = useState(false);
-  const [notifications, setNotifications] = useState([]);
+  const [live, setLive] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-
+  const [chatSignal, tick] = useState(0);
+  const [chatNew, flag] = useState(false);
+  const account = React.useRef(null);
+  const seq = React.useRef(0);
   async function refresh() {
+    const id = ++seq.current;
     try {
-      setData(await api("workspace"));
+      const incoming = await api("workspace");
+      if (id !== seq.current) return;
+      const identity = incoming.me.userId + "/" + incoming.me.role;
+      if (
+        (account.current && account.current !== identity) ||
+        (version.current && version.current !== incoming.brandVersion)
+      ) {
+        location.reload();
+        return;
+      }
+      account.current = identity;
+      version.current = incoming.brandVersion;
+      const now = Date.now();
+      setData((prev) => ({
+        ...incoming,
+        base: prev?.base ?? metrics(incoming),
+        since: prev?.since ?? now,
+      }));
     } catch (e) {
-      if (e.status !== 401) throw e;
+      if (id !== seq.current) return;
+      if (e.status !== 401 && e.status !== 403) throw e;
       setData(null);
+      setModal(null);
     }
   }
+  useEffect(() => {
+    if (!data?.me) return;
+    const source = new EventSource("/api/events");
+    const sync = () =>
+      refresh()
+        .then(() => setLive(source.readyState === 1))
+        .catch(() => setLive(false));
+    source.onopen = source.onmessage = sync;
+    source.addEventListener("chat", () => {
+      tick((i) => i + 1);
+      flag(true);
+    });
+    source.onerror = () => setLive(false);
+    const timer = setInterval(sync, 30000);
+    window.addEventListener("focus", sync);
+    return () => {
+      source.close();
+      clearInterval(timer);
+      window.removeEventListener("focus", sync);
+    };
+  }, [data?.me.userId]);
 
   useEffect(() => {
-    if (invite) setData(null);
+    if (signup) setData(null);
     else refresh().catch((e) => setError(e.message));
-    
+
     // Load dark mode preference
     const savedDarkMode = localStorage.getItem("darkMode") === "true";
     setDarkMode(savedDarkMode);
@@ -301,6 +543,7 @@ function App() {
 
   function go(next, id = "") {
     setPage(next);
+    setShowNotifications(false);
     setFilter(id);
     setSearch("");
     setStatus("");
@@ -315,16 +558,31 @@ function App() {
     setNotice("");
     try {
       const result = await api(path, method, values);
-      if (path === "invites") {
-        setModal({ link: location.origin + "/?invite=" + result.token });
+      if (result.challenge) {
+        ask(true);
         return;
       }
-      if (["signup", "login", "logout", "switch"].includes(path)) {
-        location.replace("/");
+      if (path === "invites") {
+        setModal({
+          role: result.role,
+          link: location.origin + "/?invite=" + result.token,
+        });
+        return;
+      }
+      if (["signup", "login", "logout"].includes(path)) {
+        location.replace(path === "signup" ? "/login" : "/");
         return;
       }
       await refresh();
       setModal(null);
+      if (path.startsWith("projects") && method !== "DELETE")
+        setNotice(
+          "Saved " +
+            result.name +
+            " · " +
+            (result.memberIds?.length || 0) +
+            " directly assigned",
+        );
       if (path === "company") setNotice("Company name saved.");
       if (path.startsWith("projects/") && method === "DELETE") setFilter("");
     } catch (e) {
@@ -342,7 +600,11 @@ function App() {
     (path, method = "POST") =>
     (event) => {
       event.preventDefault();
-      mutate(path, method, Object.fromEntries(new FormData(event.target)));
+      const fields = new FormData(event.currentTarget);
+      const values = Object.fromEntries(fields);
+      if (path === "projects" || path.startsWith("projects/"))
+        values.memberIds = fields.getAll("memberIds");
+      mutate(path, method, values);
     };
 
   const toggleDarkMode = () => {
@@ -353,9 +615,13 @@ function App() {
   };
 
   const handleKanbanDrop = async (taskId, newStatus) => {
-    const task = data.tasks.find(t => t.id === taskId);
+    const task = data.tasks.find((t) => t.id === taskId);
     if (task && task.status !== newStatus) {
-      await mutate(`tasks/${taskId}`, "PUT", { ...task, status: newStatus });
+      await mutate(`tasks/${taskId}`, "PUT", {
+        ...task,
+        due: task.due?.slice(0, 10),
+        status: newStatus,
+      });
     }
   };
 
@@ -370,93 +636,55 @@ function App() {
 
   if (!data)
     return (
-      <div className="auth">
-        <section>
-          {logo}
-          <div className="my-auto relative z-10">
-            <h1>
-              One team.
-              <br />
-              <span>One workspace.</span>
-            </h1>
-            <p>Keep projects, tasks and people together.</p>
-          </div>
-          <div className="art">
-            {Array.from({ length: 9 }, (_, i) => (
-              <i key={i} style={{ bottom: i * 21, opacity: 1 - i * 0.085 }} />
-            ))}
-          </div>
-        </section>
-        <main>
-          <form
-            key={String(signup)}
-            onSubmit={form(signup ? "signup" : "login")}
-          >
-            <div>
-              <h1>
-                {signup
-                  ? invite
-                    ? "Join your team"
-                    : "Create your workspace"
-                  : "Welcome back"}
-              </h1>
-              <p>
-                {invite
-                  ? "This invitation adds you as a member."
-                  : signup
-                    ? "Start by setting up your company account."
-                    : "Sign in to your workspace."}
-              </p>
-            </div>
-            {invite && <input type="hidden" name="invite" value={invite} />}
-            {signup && <Input name="name" label="Full name" maxLength={100} />}
-            {signup && !invite && (
-              <Input name="company" label="Company name" maxLength={100} />
-            )}
-            <Input name="email" label="Work email" type="email" />
-            <Input
-              name="password"
-              label="Password"
-              type="password"
-              minLength={8}
-              placeholder="At least 8 characters"
-            />
-            {warning}
-            <button disabled={busy}>
-              {signup
-                ? invite
-                  ? "Join workspace"
-                  : "Create workspace"
-                : invite
-                  ? "Sign in and join"
-                  : "Sign in"}
-              <ArrowRight />
-            </button>
-            <p className="text-center">
-              {signup ? "Already have an account?" : "New to TenantOS?"}{" "}
-              <button
-                type="button"
-                className="textlink"
-                onClick={() => {
-                  setSignup(!signup);
-                  setError("");
-                }}
-              >
-                {signup ? "Sign in" : "Sign up"}
-              </button>
-            </p>
-            {invite && <a href="/">Continue without invitation</a>}
-          </form>
-        </main>
-      </div>
+      <AuthFrame logo={logo} headline={brand.headline}>
+        <form onSubmit={form(signup ? "signup" : "login")}>
+          <h1>{signup ? "Join " + brand.name : "Welcome back"}</h1>
+          <p>
+            {signup
+              ? "Create your employee account."
+              : "Sign in to your " + brand.name + " workspace."}
+          </p>
+          {signup && (
+            <>
+              <input type="hidden" name="invite" value={invite} />
+              <Input name="name" label="Full name" />
+            </>
+          )}
+          <Input
+            name="email"
+            type="email"
+            label="Email"
+            placeholder="you@company.com"
+            autoComplete="username"
+          />
+          <Password create={signup} />
+          {challenge && <Code />} {warning}
+          <button disabled={busy}>
+            {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
+          </button>
+          {signup && <a href="/login">Already registered? Sign in</a>}
+        </form>
+      </AuthFrame>
     );
-
   const { me, companies, members, projects, tasks } = data;
   const company = companies.find((c) => c.id === me.tenantId);
   const user = (id) => members.find((m) => m.user.id === id)?.user;
   const manager = me.role !== "Member";
   const owner = me.role === "Owner";
-  const dash = page === "Dashboard";
+  const chatKey = "last-chat-" + me.userId;
+  const hasChat =
+    page !== "Group chat" &&
+    (chatNew ||
+      (data.lastMessage &&
+        data.lastMessage.author !== me.userId &&
+        data.lastMessage._id > (localStorage.getItem(chatKey) || "")));
+  const allowed = (k) =>
+    !data.hidden.includes(k) &&
+    (manager || !["Members", "Usage", "Audit log"].includes(k)) &&
+    (k !== "Billing" || owner) &&
+    (k !== "Usage" || !owner);
+  const active = allowed(page) ? page : "Dashboard";
+  const dash = active === "Dashboard";
   const current = user(me.userId);
 
   const open = (kind, item = {}) => {
@@ -475,165 +703,106 @@ function App() {
     (t) =>
       (!filter || filter === t.projectId) &&
       (!status || t.status === status) &&
-      t.name.toLowerCase().includes(search.toLowerCase())
+      t.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   const projectName = (id) => projects.find((p) => p.id === id)?.name;
 
-  // Analytics calculations
+  const news = (
+    manager
+      ? data.events
+          .filter((e) => e.actor !== me.userId)
+          .map((e) => ({
+            label:
+              (user(e.actor)?.name || e.actor) +
+              " " +
+              e.action +
+              " " +
+              e.subject,
+            at: e.created,
+          }))
+      : [
+          ...projects
+            .filter((p) => p.direct)
+            .map((p) => ({
+              label: "Assigned project · " + p.name,
+              at: p.updated,
+            })),
+          ...tasks.map((t) => ({
+            label: t.name + " · " + states[t.status],
+            at: t.updated,
+          })),
+        ]
+  )
+    .sort((a, b) => new Date(b.at) - new Date(a.at))
+    .slice(0, 10);
+  const readKey = "read-" + me.userId;
+  const unread = news.filter(
+    (n) =>
+      Date.parse(n.at) >
+      Math.max(read, Number(localStorage.getItem(readKey) || 0)),
+  ).length;
   const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.status === "Done").length;
-  const activeTasks = tasks.filter(t => t.status === "Active").length;
-  const overdueTasks = tasks.filter(t => t.due && new Date(t.due) < new Date() && t.status !== "Done").length;
-  const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
+  const alerts = tasks
+    .filter(
+      (t) => t.status !== "Done" && t.due && t.due.slice(0, 10) <= dateKey(),
+    )
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const cards = (
+    <Cards
+      data={data}
+      go={go}
+      setStatus={setStatus}
+      reset={() =>
+        setData((d) => ({ ...d, base: metrics(d), since: Date.now() }))
+      }
+    />
+  );
   // Render different pages
   const renderPage = () => {
-    switch (page) {
+    switch (active) {
+      case "Billing":
+      case "Usage":
+        return <Usage data={data} api={api} billing={active === "Billing"} />;
+      case "Audit log":
+        return <Audit data={data} api={api} />;
       case "Dashboard":
         return (
           <>
-            <div className="stats-v2">
-              <AnalyticsCard
-                title="Total Projects"
-                value={projects.length}
-                change={12}
-                icon={FolderKanban}
-                color="bg-emerald-100 text-emerald-700"
-              />
-              <AnalyticsCard
-                title="Active Tasks"
-                value={activeTasks}
-                change={8}
-                icon={Clock}
-                color="bg-amber-100 text-amber-700"
-              />
-              <AnalyticsCard
-                title="Completed"
-                value={completedTasks}
-                change={15}
-                icon={CheckCircle2}
-                color="bg-indigo-100 text-indigo-700"
-              />
-              <AnalyticsCard
-                title="Completion Rate"
-                value={`${completionRate}%`}
-                change={5}
-                icon={Target}
-                color="bg-blue-100 text-blue-700"
-              />
-            </div>
-
-            {overdueTasks > 0 && (
-              <div className="alert alert-warning">
-                <AlertCircle />
-                <span>{overdueTasks} task{overdueTasks > 1 ? 's are' : ' is'} overdue. Review and update deadlines.</span>
-              </div>
-            )}
-
-            <div className="grid xl:grid-cols-2 gap-5">
-              <div className="panel">
-                <h2 className="mb-4">Recent Tasks</h2>
-                {tasks.slice(0, 6).map((t) => (
-                  <button className="task-v2" key={t.id} onClick={() => open("task", t)}>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`priority-badge-sm ${priorityColors[t.priority || "Medium"]}`}>
-                          {t.priority || "Medium"}
-                        </span>
-                        <small className={t.status}>{states[t.status]}</small>
-                      </div>
-                      <strong>{t.name}</strong>
-                      <p className="text-xs">{projectName(t.projectId)}</p>
-                    </div>
-                    <div className="text-right text-xs text-slate-500">
-                      <div>{user(t.assigneeId)?.name || "Unassigned"}</div>
-                      <div>{t.due?.slice(0, 10) || "No due date"}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="panel">
-                <h2 className="mb-4">Project Progress</h2>
-                {projects.slice(0, 5).map((p) => {
-                  const items = tasks.filter((t) => t.projectId === p.id);
-                  const done = items.filter((t) => t.status === "Done").length;
-                  const percentage = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
-                  
-                  return (
-                    <div key={p.id} className="mb-4">
-                      <div className="flex justify-between mb-2">
-                        <button className="textlink" onClick={() => go("Tasks", p.id)}>
-                          {p.name}
-                        </button>
-                        <span className="text-sm font-semibold">{percentage}%</span>
-                      </div>
-                      <div className="progress-bar-v2">
-                        <div className="progress-fill" style={{ width: `${percentage}%` }} />
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {done} of {items.length} tasks complete
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            {cards}
+            <Overview data={data} go={go} open={open} />
           </>
         );
-
       case "Analytics":
         return (
           <div className="analytics-page">
-            <div className="grid xl:grid-cols-4 gap-5 mb-6">
-              <AnalyticsCard
-                title="Total Tasks"
-                value={totalTasks}
-                change={10}
-                icon={ListChecks}
-                color="bg-purple-100 text-purple-700"
-              />
-              <AnalyticsCard
-                title="In Progress"
-                value={activeTasks}
-                change={-3}
-                icon={Clock}
-                color="bg-yellow-100 text-yellow-700"
-              />
-              <AnalyticsCard
-                title="Completed"
-                value={completedTasks}
-                change={18}
-                icon={CheckCircle2}
-                color="bg-green-100 text-green-700"
-              />
-              <AnalyticsCard
-                title="Overdue"
-                value={overdueTasks}
-                change={-5}
-                icon={AlertCircle}
-                color="bg-red-100 text-red-700"
-              />
-            </div>
-
+            {cards}
             <div className="grid xl:grid-cols-2 gap-5">
               <div className="panel">
                 <h2 className="mb-4">Task Distribution by Priority</h2>
                 <div className="space-y-3">
-                  {Object.keys(priorities).map(priority => {
-                    const count = tasks.filter(t => (t.priority || "Medium") === priority).length;
-                    const percentage = totalTasks > 0 ? (count / totalTasks) * 100 : 0;
-                    
+                  {Object.keys(priorities).map((priority) => {
+                    const count = tasks.filter(
+                      (t) => (t.priority || "Medium") === priority,
+                    ).length;
+                    const percentage =
+                      totalTasks > 0 ? (count / totalTasks) * 100 : 0;
+
                     return (
                       <div key={priority}>
                         <div className="flex justify-between mb-1">
-                          <span className={`priority-badge ${priorityColors[priority]}`}>{priority}</span>
-                          <span>{count} tasks ({Math.round(percentage)}%)</span>
+                          <span
+                            className={`priority-badge ${priorityColors[priority]}`}
+                          >
+                            {priority}
+                          </span>
+                          <span>
+                            {count} tasks ({Math.round(percentage)}%)
+                          </span>
                         </div>
                         <div className="progress-bar-v2">
-                          <div 
-                            className={`progress-fill ${priority === 'Urgent' ? 'bg-red-500' : priority === 'High' ? 'bg-orange-500' : priority === 'Medium' ? 'bg-blue-500' : 'bg-slate-400'}`}
+                          <div
+                            className={`progress-fill ${priority === "Urgent" ? "bg-red-500" : priority === "High" ? "bg-orange-500" : priority === "Medium" ? "bg-blue-500" : "bg-slate-400"}`}
                             style={{ width: `${percentage}%` }}
                           />
                         </div>
@@ -644,21 +813,35 @@ function App() {
               </div>
 
               <div className="panel">
-                <h2 className="mb-4">Team Performance</h2>
+                <h2 className="mb-4">
+                  {manager ? "Team Performance" : "My performance"}
+                </h2>
                 <div className="space-y-4">
                   {members.map(({ user: u }) => {
-                    const userTasks = tasks.filter(t => t.assigneeId === u.id);
-                    const userCompleted = userTasks.filter(t => t.status === "Done").length;
-                    const userPercentage = userTasks.length > 0 ? Math.round((userCompleted / userTasks.length) * 100) : 0;
-                    
+                    const userTasks = tasks.filter(
+                      (t) => t.assigneeId === u.id,
+                    );
+                    const userCompleted = userTasks.filter(
+                      (t) => t.status === "Done",
+                    ).length;
+                    const userPercentage =
+                      userTasks.length > 0
+                        ? Math.round((userCompleted / userTasks.length) * 100)
+                        : 0;
+
                     return (
                       <div key={u.id}>
                         <div className="flex justify-between mb-1">
                           <span className="font-semibold">{u.name}</span>
-                          <span className="text-sm">{userCompleted}/{userTasks.length} completed</span>
+                          <span className="text-sm">
+                            {userCompleted}/{userTasks.length} completed
+                          </span>
                         </div>
                         <div className="progress-bar-v2">
-                          <div className="progress-fill bg-emerald-500" style={{ width: `${userPercentage}%` }} />
+                          <div
+                            className="progress-fill bg-emerald-500"
+                            style={{ width: `${userPercentage}%` }}
+                          />
                         </div>
                       </div>
                     );
@@ -666,6 +849,7 @@ function App() {
                 </div>
               </div>
             </div>
+            {manager && <Report data={data} today={dateKey()} />}
           </div>
         );
 
@@ -674,12 +858,12 @@ function App() {
           <div className="kanban-board">
             {Object.entries(states).map(([statusKey, statusLabel]) => {
               const columnTasks = tasks
-                .filter(t => t.status === statusKey)
-                .map(t => ({
+                .filter((t) => t.status === statusKey)
+                .map((t) => ({
                   ...t,
                   assignee: user(t.assigneeId)?.name,
                 }));
-              
+
               return (
                 <KanbanColumn
                   key={statusKey}
@@ -695,7 +879,12 @@ function App() {
         );
 
       case "Calendar":
-        return <CalendarView tasks={tasks} onTaskClick={(task) => open("task", task)} />;
+        return (
+          <CalendarView
+            tasks={tasks}
+            onTaskClick={(task) => open("task", task)}
+          />
+        );
 
       case "Projects":
         return (
@@ -703,7 +892,7 @@ function App() {
             {projects.map((p) => {
               const items = tasks.filter((t) => t.projectId === p.id);
               const done = items.filter((t) => t.status === "Done").length;
-              
+
               return (
                 <article className="panel" key={p.id}>
                   <div className="row">
@@ -725,9 +914,52 @@ function App() {
                     )}
                   </div>
                   <p className="my-4 text-sm">{p.description}</p>
+                  <div className="assignmentInfo">
+                    {manager ? (
+                      <>
+                        <div className="row flex-wrap gap-2">
+                          <b>Assigned members</b>
+                          <button type="button" className="textlink" onClick={() => open("project", p)}>
+                            Assign members
+                          </button>
+                        </div>
+                        <p>
+                          {(p.memberIds || [])
+                            .map((id) => user(id)?.name)
+                            .filter(Boolean)
+                            .join(", ") || "No direct assignments"}
+                        </p>
+                        {items.some((t) => t.assigneeId) && (
+                          <p>
+                            Task assignees ·{" "}
+                            {[
+                              ...new Set(
+                                items
+                                  .map((t) => user(t.assigneeId)?.name)
+                                  .filter(Boolean),
+                              ),
+                            ].join(", ")}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <b>
+                        {p.direct
+                          ? "Assigned to you"
+                          : "Access through your tasks"}
+                      </b>
+                    )}
+                  </div>
                   <progress value={done} max={items.length || 1} />
                   <p className="text-xs text-slate-500 mt-2">
-                    {done} of {items.length} tasks complete
+                    {!manager && !items.length
+                      ? "No tasks assigned to you yet"
+                      : done +
+                        " of " +
+                        items.length +
+                        (manager
+                          ? " tasks complete"
+                          : " of your tasks complete")}
                   </p>
                 </article>
               );
@@ -735,7 +967,9 @@ function App() {
             {!projects.length && (
               <div className="empty col-span-full">
                 <FolderKanban />
-                No projects yet
+                {manager
+                  ? "No projects yet"
+                  : "No projects assigned to you yet."}
               </div>
             )}
           </div>
@@ -774,21 +1008,29 @@ function App() {
                   </option>
                 ))}
               </select>
-              <button className="ghost" onClick={() => go("Kanban")}>
-                <LayoutDashboard />
-                Kanban View
-              </button>
+              {allowed("Kanban") && (
+                <button className="ghost" onClick={() => go("Kanban")}>
+                  <LayoutDashboard />
+                  Kanban View
+                </button>
+              )}
             </div>
-            
+
             <div className="panel">
               <div className="row mb-4">
                 <h2>Tasks ({visible.length})</h2>
               </div>
               {visible.map((t) => (
-                <button className="task-v2" key={t.id} onClick={() => open("task", t)}>
+                <button
+                  className="task-v2"
+                  key={t.id}
+                  onClick={() => open("task", t)}
+                >
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`priority-badge-sm ${priorityColors[t.priority || "Medium"]}`}>
+                      <span
+                        className={`priority-badge-sm ${priorityColors[t.priority || "Medium"]}`}
+                      >
                         {t.priority || "Medium"}
                       </span>
                       <small className={t.status}>{states[t.status]}</small>
@@ -807,7 +1049,9 @@ function App() {
                   <ListChecks />
                   {tasks.length
                     ? "No tasks match these filters."
-                    : "No tasks yet. Create your first task!"}
+                    : manager
+                      ? "No tasks yet. Create your first task!"
+                      : "No tasks assigned yet."}
                 </div>
               )}
             </div>
@@ -818,116 +1062,89 @@ function App() {
         return (
           <div className="panel">
             <h2 className="mb-4">Team Members ({members.length})</h2>
-            {members.map(({ user: u, role }) => (
-              <div key={u.id} className="row py-4 border-b last:border-0">
-                <div className="flex items-center gap-3">
-                  <div className="avatar">{u.name[0].toUpperCase()}</div>
-                  <div>
-                    <strong>{u.name}</strong>
-                    <p className="text-xs">{u.email}</p>
+            {filter && (
+              <button className="ghost" onClick={() => setFilter("")}>
+                Show everyone
+              </button>
+            )}
+            {members
+              .filter((m) => !filter || m.user.id === filter)
+              .map(({ user: u, role }) => (
+                <div key={u.id} className="row py-4 border-b last:border-0">
+                  <div className="flex items-center gap-3">
+                    <div className="avatar">{u.name[0].toUpperCase()}</div>
+                    <div>
+                      <strong>{u.name}</strong>
+                      <p className="text-xs">{u.email}</p>
+                    </div>
                   </div>
+                  {(role === "Member" || (owner && role === "Admin")) && (
+                    <button
+                      disabled={busy}
+                      className="ghost"
+                      onClick={() =>
+                        mutate("members/" + u.id, "PATCH", {
+                          disabled: !u.disabled,
+                        })
+                      }
+                    >
+                      {u.disabled ? "Enable" : "Disable"}
+                    </button>
+                  )}
+                  {owner && role !== "Owner" ? (
+                    <select
+                      aria-label={"Role for " + u.name}
+                      className="w-auto"
+                      disabled={busy}
+                      value={role}
+                      onChange={(e) =>
+                        mutate("members/" + u.id, "PATCH", {
+                          role: e.target.value,
+                        })
+                      }
+                    >
+                      <option>Admin</option>
+                      <option>Member</option>
+                    </select>
+                  ) : (
+                    <small>{role}</small>
+                  )}
                 </div>
-                {owner && role !== "Owner" ? (
-                  <select
-                    aria-label={"Role for " + u.name}
-                    className="w-auto"
-                    disabled={busy}
-                    value={role}
-                    onChange={(e) =>
-                      mutate("members/" + u.id, "PATCH", {
-                        role: e.target.value,
-                      })
-                    }
-                  >
-                    <option>Admin</option>
-                    <option>Member</option>
-                  </select>
-                ) : (
-                  <small>{role}</small>
-                )}
-              </div>
-            ))}
+              ))}
           </div>
         );
 
-      case "Activity":
+      case "Group chat":
         return (
-          <div className="panel">
-            <h2 className="mb-4">Recent Activity</h2>
-            <div className="activity-feed">
-              <div className="activity-item">
-                <div className="activity-icon bg-green-100">
-                  <CheckCircle2 size={16} className="text-green-700" />
-                </div>
-                <div>
-                  <strong>{current.name}</strong> completed a task
-                  <p className="text-xs text-slate-500">2 hours ago</p>
-                </div>
-              </div>
-              <div className="activity-item">
-                <div className="activity-icon bg-blue-100">
-                  <FolderKanban size={16} className="text-blue-700" />
-                </div>
-                <div>
-                  <strong>{current.name}</strong> created a new project
-                  <p className="text-xs text-slate-500">5 hours ago</p>
-                </div>
-              </div>
-              <div className="activity-item">
-                <div className="activity-icon bg-purple-100">
-                  <Users size={16} className="text-purple-700" />
-                </div>
-                <div>
-                  <strong>Admin</strong> invited a new member
-                  <p className="text-xs text-slate-500">1 day ago</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <Chat
+            key={me.userId}
+            api={api}
+            me={me}
+            live={live}
+            signal={chatSignal}
+            latest={data.lastMessage?._id}
+            seen={(id) => {
+              flag(false);
+              if (id) localStorage.setItem(chatKey, id);
+            }}
+          />
         );
-
       case "Settings":
         return (
           <div className="max-w-2xl">
-            <form
-              className="panel mb-5"
-              onSubmit={form("company", "PATCH")}
-            >
-              <h2>Company Settings</h2>
-              <Input
-                name="name"
-                label="Company name"
-                value={company.name}
-                disabled={!owner}
-                maxLength={100}
-              />
-              {owner ? (
-                <button disabled={busy}>Save changes</button>
-              ) : (
-                <p>Only the owner can change company settings.</p>
-              )}
-            </form>
-
+            <Security api={api} />
+            {owner && <Branding brand={brand} api={api} />}
             <div className="panel">
               <h2 className="mb-4">Preferences</h2>
               <div className="flex items-center justify-between py-3 border-b">
-                <div>
-                  <strong>Dark Mode</strong>
-                  <p className="text-xs text-slate-500">Switch to dark theme</p>
-                </div>
+                <strong>{darkMode ? "Dark mode" : "Light mode"}</strong>
                 <button
+                  aria-label="Toggle theme"
                   className="ghost"
                   onClick={toggleDarkMode}
                 >
                   {darkMode ? <Sun /> : <Moon />}
                 </button>
-              </div>
-              <div className="flex items-center justify-between py-3">
-                <div>
-                  <strong>Notifications</strong>
-                  <p className="text-xs text-slate-500">Enable email notifications</p>
-                </div>
-                <input type="checkbox" />
               </div>
             </div>
           </div>
@@ -946,32 +1163,38 @@ function App() {
     <div className="shell">
       <aside className={menu ? "show" : ""}>
         {logo}
-        <select
-          aria-label="Workspace"
-          value={company.id}
-          onChange={(e) =>
-            mutate("switch", "POST", { tenantId: e.target.value })
-          }
-        >
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <small className="address">
+          {company.name} · {me.role}
+        </small>
+
         <nav>
-          {Object.entries(pages).map(([key, Icon]) => (
-            <button
-              key={key}
-              className={page === key ? "selected" : ""}
-              onClick={() => go(key)}
-            >
-              <Icon />
-              {key}
-            </button>
-          ))}
+          {Object.entries(pages)
+            .filter(([key]) => allowed(key))
+            .map(([key, Icon]) => (
+              <button
+                key={key}
+                className={active === key ? "selected" : ""}
+                onClick={() => go(key)}
+              >
+                <Icon />
+                {key}
+                {key === "Group chat" && hasChat && (
+                  <span className="newChat">New</span>
+                )}
+              </button>
+            ))}
         </nav>
         <footer>
+          <a
+            className="block mb-5 text-sm"
+            href={
+              location.protocol +
+              "//" +
+              location.host.slice(location.host.indexOf(".") + 1)
+            }
+          >
+            ← Company dashboard
+          </a>
           <strong>{current.name}</strong>
           <p>{me.role}</p>
           <button onClick={() => mutate("logout", "POST")}>
@@ -998,35 +1221,113 @@ function App() {
             >
               <Menu />
             </button>
-            <h1 className="text-xl font-bold">{page}</h1>
+            <h1 className="text-xl font-bold">{active}</h1>
+            <span className={live ? "signal online" : "signal"}>
+              {live ? "Live" : "Syncing"}
+            </span>
           </div>
           <div className="flex items-center gap-3">
-            <button className="ghost" onClick={toggleDarkMode}>
+            <Finder data={data} open={open} go={go} />{" "}
+            <button
+              aria-label="Toggle theme"
+              className="ghost"
+              onClick={toggleDarkMode}
+            >
               {darkMode ? <Sun size={20} /> : <Moon size={20} />}
             </button>
-            <button className="ghost relative" onClick={() => setShowNotifications(!showNotifications)}>
+            <button
+              aria-label="Notifications"
+              className="ghost relative"
+              onClick={() => setShowNotifications(!showNotifications)}
+            >
               <Bell size={20} />
-              {notifications.length > 0 && (
-                <span className="notification-badge">{notifications.length}</span>
+              {alerts.length + unread > 0 && (
+                <span className="notification-badge">
+                  {alerts.length + unread}
+                </span>
               )}
             </button>
+            {showNotifications && (
+              <div className="panel alerts">
+                <div className="row">
+                  <h2>Notifications</h2>
+                  <button
+                    className="ghost"
+                    aria-label="Close deadlines"
+                    onClick={() => setShowNotifications(false)}
+                  >
+                    <X />
+                  </button>
+                </div>
+                <h3>Recent updates</h3>
+                {unread > 0 && (
+                  <button
+                    className="ghost"
+                    onClick={() => {
+                      const time = Date.now();
+                      mark(time);
+                      localStorage.setItem(readKey, time.toString());
+                    }}
+                  >
+                    Mark as read
+                  </button>
+                )}
+                {news.map((n, i) => (
+                  <div className="entry" key={i}>
+                    {n.label}
+                    <time>{new Date(n.at).toLocaleString()}</time>
+                  </div>
+                ))}
+                <h3>Due today or overdue</h3>
+                {!alerts.length && <p>No deadlines need attention.</p>}
+                {alerts.map((t) => (
+                  <button
+                    className="workline"
+                    key={t.id}
+                    onClick={() => {
+                      setShowNotifications(false);
+                      open("task", t);
+                    }}
+                  >
+                    {t.name}
+                    <time>{t.due.slice(0, 10)}</time>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="avatar">{current.name[0].toUpperCase()}</div>
           </div>
         </header>
 
         <section className="content">
-          <div className="row mb-7">
+          <div className="row mb-5 welcome">
             <div>
-              <h1>{dash ? "Hello, " + current.name.split(" ")[0] : page}</h1>
+              <h1>{dash ? me.role + " dashboard" : active}</h1>
               <p>
                 {dash
-                  ? "Here's what's happening at " + company.name + "."
+                  ? new Date().toLocaleDateString("en-GB", {
+                      weekday: "long",
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                    })
                   : company.name}
               </p>
             </div>
             {(dash || page === "Projects") && manager && add("project")}
-            {(page === "Tasks" || page === "Kanban" || dash) && projects.length > 0 && add("task")}
-            {page === "Members" && manager && (
+            {(page === "Tasks" || active === "Kanban" || dash) &&
+              manager &&
+              projects.length > 0 &&
+              add("task")}
+            {active === "Members" && owner && (
+              <button
+                onClick={() => mutate("invites", "POST", { role: "Admin" })}
+                disabled={busy}
+              >
+                Invite admin
+              </button>
+            )}
+            {active === "Members" && manager && (
               <button disabled={busy} onClick={() => mutate("invites", "POST")}>
                 <Link2 />
                 Invite member
@@ -1036,7 +1337,10 @@ function App() {
 
           {!modal && warning}
           {notice && (
-            <p role="status" className="bg-green-50 text-green-700 p-3 rounded-lg mb-4">
+            <p
+              role="status"
+              className="bg-green-50 text-green-700 p-3 rounded-lg mb-4"
+            >
               {notice}
             </p>
           )}
@@ -1051,7 +1355,7 @@ function App() {
             <div className="row mb-5">
               <h2>
                 {modal.link
-                  ? "Invite a member"
+                  ? "Invite " + modal.role
                   : (item.id ? "Edit " : "New ") + modal.kind}
               </h2>
               <button
@@ -1066,7 +1370,24 @@ function App() {
               </button>
             </div>
 
-            {modal.link ? (
+            {!manager && modal.kind === "task" ? (
+              <form onSubmit={form(path, "PUT")}>
+                <h3>{item.name}</h3>
+                <p>{item.description}</p>
+                <label>
+                  Status
+                  <select name="status" defaultValue={item.status}>
+                    {Object.entries(states).map(([v, n]) => (
+                      <option key={v} value={v}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {warning}
+                <button disabled={busy}>Save changes</button>
+              </form>
+            ) : modal.link ? (
               <div className="space-y-4">
                 <p>
                   Anyone with this link can join once within 24 hours. Share it
@@ -1099,15 +1420,21 @@ function App() {
                   value={item.name}
                 />
                 {project ? (
-                  <label>
-                    Description
-                    <textarea
-                      name="description"
-                      maxLength={1000}
-                      defaultValue={item.description}
-                      rows={4}
+                  <>
+                    <label>
+                      Description
+                      <textarea
+                        name="description"
+                        maxLength={1000}
+                        defaultValue={item.description}
+                        rows={4}
+                      />
+                    </label>
+                    <ProjectMembers
+                      members={members}
+                      selected={item.memberIds}
                     />
-                  </label>
+                  </>
                 ) : (
                   <>
                     <label>
@@ -1147,8 +1474,12 @@ function App() {
                       >
                         <option value="">Unassigned</option>
                         {members.map(({ user: u }) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name}
+                          <option
+                            key={u.id}
+                            value={u.id}
+                            disabled={u.disabled && item.assigneeId !== u.id}
+                          >
+                            {u.name} · {u.email}
                           </option>
                         ))}
                       </select>
@@ -1215,4 +1546,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+    <Provider />
+  </BrowserRouter>,
+);
+
+
+
