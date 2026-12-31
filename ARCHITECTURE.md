@@ -422,28 +422,6 @@ PORT=<provided by host>
 4. Verify data integrity
 5. Update DNS if needed
 
----
-
-## Compliance & Privacy
-
-### Data Residency
-- Configure database region per requirements
-- Document data location in privacy policy
-
-### GDPR Compliance (if EU users)
-- Add user data export
-- Add account deletion
-- Update privacy policy
-- Add cookie consent
-
-### SOC 2 / ISO 27001 (for enterprise)
-- Add audit logging
-- Implement access controls
-- Document security policies
-- Regular penetration testing
-
----
-
 ## Future Enhancements
 
 ### Planned Features
